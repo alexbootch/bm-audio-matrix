@@ -2,10 +2,10 @@
 
 ## Installation and updates from Git
 
-For a new Ubuntu server, run one command with the repository address. Replace `OWNER` with your GitHub account or organisation:
+For a new Ubuntu server, run one command with the repository address. Replace `alexbootch` with your GitHub account or organisation:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OWNER/bm-audio-matrix/main/install-from-git.sh | sudo bash -s -- https://github.com/OWNER/bm-audio-matrix.git
+curl -fsSL https://raw.githubusercontent.com/alexbootch/bm-audio-matrix/main/install-from-git.sh | sudo bash -s -- https://github.com/alexbootch/bm-audio-matrix.git
 ```
 
 After the first Git installation, update the server with:
