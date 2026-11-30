@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 
 type Source = {
@@ -49,6 +49,31 @@ function outputGroupName(label: string) {
   return label.replace(/\s+\d+(?:\s+\d+\/\d+|\/\d+)?$/, '') || label
 }
 
+function parsePresetFile(text: string): Omit<RoutingPreset, 'id'> {
+  const data = JSON.parse(text.replace(/^\uFEFF/, ''))
+  if (!data || data.version !== 1 || typeof data.name !== 'string' || !data.name.trim()
+    || !data.routes || typeof data.routes !== 'object' || Array.isArray(data.routes)
+    || !Object.entries(data.routes).every(([output, source]) =>
+      /^\d+$/.test(output) && typeof source === 'string' && /^\d*$/.test(source))) {
+    throw new Error('Invalid preset file')
+  }
+  return { name: data.name.trim(), routes: data.routes }
+}
+
+function downloadPreset(preset: RoutingPreset) {
+  const { name, routes } = preset
+  const file = new Blob([JSON.stringify({ version: 1, name, routes }, null, 2)], { type: 'application/json' })
+  const url = URL.createObjectURL(file)
+  const link = document.createElement('a')
+  const safeName = name.replace(/[^\p{L}\p{N} _-]/gu, '_').slice(0, 100).trim()
+  link.href = url
+  link.download = 'preset-' + (safeName || 'routing') + '.json'
+  document.body.append(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function sourceGroupName(label: string) {
   if (/^Input\s+\d+/i.test(label)) return 'SDI INPUTS'
   if (/^MADI\s+/i.test(label)) return 'MADI'
@@ -72,6 +97,8 @@ function App() {
   const [bookmarks, setBookmarks] = useState<SwitcherBookmark[]>(() => readStored(bookmarksStorageKey, []))
   const [presets, setPresets] = useState<Record<string, RoutingPreset[]>>({})
   const [presetName, setPresetName] = useState('')
+  const [presetBusy, setPresetBusy] = useState(false)
+  const presetFileInput = useRef<HTMLInputElement>(null)
   const [authLoading, setAuthLoading] = useState(true)
   const [authenticated, setAuthenticated] = useState(false)
   const [loginUsername, setLoginUsername] = useState('admin')
@@ -216,19 +243,34 @@ function App() {
     setSwitcherName('')
   }
 
-    const savePreset = async () => {
+  const savePreset = async (file?: File) => {
+    if (presetBusy) return
       setPresetError('')
-      setPresetStatus('')
+    setPresetStatus('')
     if (!connectedHost) {
       setPresetError('No active switcher')
       return
     }
-    if (!presetName.trim()) {
+    if (!file && !presetName.trim()) {
       setPresetError('Enter a preset name')
       return
     }
-    const preset: RoutingPreset = { id: createPresetId(), name: presetName.trim(), routes }
+    setPresetBusy(true)
     try {
+      let data = { name: presetName.trim(), routes }
+      if (file) {
+        try {
+          if (file.size > 1024 * 1024) {
+            setPresetError('Preset file is too large (maximum 1 MB)')
+            return
+          }
+          data = parsePresetFile(await file.text())
+        } catch {
+          setPresetError('Cannot read this file as a BM Audio Matrix preset')
+          return
+        }
+      }
+      const preset: RoutingPreset = { id: createPresetId(), ...data }
       const response = await fetch('/api/presets', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -242,10 +284,12 @@ function App() {
       }
         const savedPresets = await response.json() as RoutingPreset[]
         setPresets((current) => ({ ...current, [connectedHost]: savedPresets }))
-        setPresetName('')
-        setPresetStatus('Preset saved')
+        if (!file) setPresetName('')
+        setPresetStatus(file ? 'Preset imported' : 'Preset saved')
     } catch {
       setPresetError('Cannot reach the preset service')
+    } finally {
+      setPresetBusy(false)
     }
   }
 
@@ -450,14 +494,27 @@ function App() {
                   <p className="sidebar-title">ROUTING PRESETS</p>
                   <div className="preset-save">
                     <input className="sidebar-input" onChange={(event) => setPresetName(event.target.value)} placeholder="Preset name" value={presetName} />
-                    <button className="sidebar-button primary" onClick={savePreset} type="button">Save</button>
+                    <button className="sidebar-button primary" disabled={presetBusy} onClick={() => void savePreset()} type="button">Save</button>
                   </div>
+                  <input
+                    accept=".json,application/json"
+                    hidden
+                    ref={presetFileInput}
+                    type="file"
+                    onChange={(event) => {
+                      const file = event.currentTarget.files?.[0]
+                      event.currentTarget.value = ''
+                      if (file) void savePreset(file)
+                    }}
+                  />
+                  <button className="sidebar-button secondary preset-import" disabled={presetBusy} onClick={() => presetFileInput.current?.click()} type="button">Import JSON</button>
                   {activePresets.length === 0 ? <p className="sidebar-empty">No saved presets.</p> : activePresets.map((preset) => (
                     <div className="preset-row" key={preset.id}>
                       <button className="preset-item" disabled={Boolean(applyingPresetId)} onClick={() => applyPreset(preset)} type="button">
                         {applyingPresetId === preset.id ? 'Applying…' : preset.name}
                       </button>
-                      <button aria-label={`Delete preset ${preset.name}`} className="remove-button" onClick={() => deletePreset(preset.id)} type="button">×</button>
+                      <button aria-label={`Export preset ${preset.name}`} className="preset-export" onClick={() => downloadPreset(preset)} type="button">Export</button>
+                      <button aria-label={`Delete preset ${preset.name}`} className="remove-button" disabled={presetBusy} onClick={() => deletePreset(preset.id)} type="button">×</button>
                     </div>
                   ))}
                     {routingError && <p className="routing-error">{routingError}</p>}

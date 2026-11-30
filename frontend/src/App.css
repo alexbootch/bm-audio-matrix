@@ -29,6 +29,9 @@
 .connected-actions { display: flex; gap: 5px; }.connected-actions .sidebar-button { flex: 1; }.sidebar-button.disconnect { color: #ffd2d2; border-color: #70404a; background: #332128; }.sidebar-button.disconnect:hover { color: #fff; background: #5a2c35; }
 .preset-save .sidebar-input { margin: 0; }.preset-save .sidebar-button { flex: 0 0 auto; }.preset-row { display: flex; margin-top: 4px; border: 1px solid #303946; border-radius: 3px; background: #1c222c; overflow: hidden; }.preset-item { display: block; min-width: 0; flex: 1; padding: 6px; border: 0; color: #ccd4df; background: transparent; text-align: left; cursor: pointer; font-size: 11px; }.preset-item:hover { color: #fff; background: #222a36; }.preset-row .remove-button { flex: 0 0 24px; }
 .preset-item:disabled { color: #83e69c; cursor: progress; }
+.preset-import { margin-top: 5px; }
+.preset-export { flex: 0 0 auto; padding: 0 5px; border: 0; border-left: 1px solid #303946; color: #bdc6d2; background: transparent; cursor: pointer; font-size: 10px; }
+.preset-export:hover { color: #fff; background: #222a36; }
   .routing-error { margin-top: 8px; color: #ff9b9b; font-size: 10px; line-height: 1.35; }
   .preset-status { margin-top: 8px; color: #83e69c; font-size: 10px; line-height: 1.35; }
 .topbar { min-height: 62px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #2a303b; background: #171c25; }
